@@ -1,5 +1,6 @@
 // src/http_proxy.cpp
-// Simple HTTP proxy using Poco (HTTP only, no CONNECT).
+// HTTP proxy with simple GET caching using the LRUCache (lru_cache.h).
+// Educational example: caches only GET responses with 200 OK and adds X-Cache header.
 
 #include <Poco/Net/HTTPServer.h>
 #include <Poco/Net/HTTPRequestHandler.h>
@@ -13,28 +14,35 @@
 #include <Poco/StreamCopier.h>
 #include <Poco/Net/ServerSocket.h>
 #include <Poco/Thread.h>
+
 #include <iostream>
 #include <sstream>
+#include <memory>
+
+#include "lru_cache.h" // make sure this file exists (from Day 3 instructions)
 
 using namespace Poco::Net;
 using namespace Poco;
 using namespace std;
 
+// Global cache: adjust size and TTL as you like
+static LRUCache globalCache(200, 60); // 200 entries, 60 seconds default TTL
+
 class ForwardingHandler: public HTTPRequestHandler {
 public:
     void handleRequest(HTTPServerRequest& req, HTTPServerResponse& resp) override {
         try {
-            // Reject CONNECT here because this is HTTP-only
+            // Reject CONNECT here - tunnel server handles HTTPS
             if (req.getMethod() == "CONNECT") {
                 resp.setStatus(HTTPResponse::HTTP_NOT_IMPLEMENTED);
-                resp.send() << "CONNECT not supported in HTTP-only mode.\n";
+                resp.send() << "CONNECT not supported by http_proxy. Use tunnel_server for HTTPS.\n";
                 return;
             }
 
-            // Build target URI
+            // Build target URI from requested absolute URI or Host header
             URI uri;
             std::string target = req.getURI();
-            if (target.find("http://") == 0 || target.find("https://") == 0) {
+            if (target.rfind("http://", 0) == 0 || target.rfind("https://", 0) == 0) {
                 uri = URI(target);
             } else {
                 std::string host = req.get("Host", "");
@@ -48,6 +56,27 @@ public:
                 uri = URI(oss.str());
             }
 
+            // Compose cache key (absolute URL)
+            std::string cacheKey = uri.toString();
+
+            // Only cache GET requests
+            if (req.getMethod() == "GET") {
+                auto cached = globalCache.get(cacheKey);
+                if (cached) {
+                    // Return cached response
+                    resp.setStatus(static_cast<HTTPResponse::HTTPStatus>(cached->status));
+                    resp.setReason(cached->reason);
+                    for (const auto &h : cached->headers) {
+                        resp.set(h.first, h.second);
+                    }
+                    resp.set("X-Cache", "HIT");
+                    std::ostream& os = resp.send();
+                    os << cached->body;
+                    return;
+                }
+            }
+
+            // Prepare backend target
             std::string server = uri.getHost();
             UInt16 port = uri.getPort();
             if (port == 0) port = 80;
@@ -56,6 +85,7 @@ public:
             std::string path = uri.getPathAndQuery();
             if (path.empty()) path = "/";
 
+            // Build request to backend
             HTTPRequest forwardReq(req.getMethod(), path, req.getVersion());
             for (auto it = req.begin(); it != req.end(); ++it) {
                 std::string name = it->first;
@@ -63,6 +93,7 @@ public:
                 forwardReq.set(name, it->second);
             }
 
+            // Forward request body if present (POST, etc.)
             if (req.getChunkedTransferEncoding() || req.getContentLength() > 0) {
                 std::ostringstream body;
                 StreamCopier::copyStream(req.stream(), body);
@@ -74,9 +105,16 @@ public:
                 session.sendRequest(forwardReq);
             }
 
+            // Receive response from backend
             HTTPResponse backendResp;
             std::istream& is = session.receiveResponse(backendResp);
 
+            // Collect response body into string (so we can cache it)
+            std::ostringstream respBodyStream;
+            StreamCopier::copyStream(is, respBodyStream);
+            std::string respBody = respBodyStream.str();
+
+            // Set response status and headers for client
             resp.setStatus(backendResp.getStatus());
             resp.setReason(backendResp.getReason());
             for (auto it = backendResp.begin(); it != backendResp.end(); ++it) {
@@ -85,7 +123,26 @@ public:
                 resp.set(name, it->second);
             }
 
-            StreamCopier::copyStream(is, resp.send());
+            // Add X-Cache header (MISS)
+            resp.set("X-Cache", "MISS");
+
+            // Cache the response if it's a GET and 200 OK (basic safety)
+            if (req.getMethod() == "GET" && backendResp.getStatus() == HTTPResponse::HTTP_OK) {
+                auto cachedResp = std::make_shared<CachedResponse>();
+                cachedResp->status = backendResp.getStatus();
+                cachedResp->reason = backendResp.getReason();
+                cachedResp->headers.clear();
+                for (auto it = backendResp.begin(); it != backendResp.end(); ++it) {
+                    cachedResp->headers[it->first] = it->second;
+                }
+                cachedResp->body = respBody;
+                // Put into cache (uses default TTL configured in globalCache)
+                globalCache.put(cacheKey, cachedResp);
+            }
+
+            // Send body to client
+            std::ostream& osClient = resp.send();
+            osClient << respBody;
         } catch (const std::exception& ex) {
             resp.setStatus(HTTPResponse::HTTP_INTERNAL_SERVER_ERROR);
             resp.send() << "Proxy error: " << ex.what() << "\n";
@@ -95,7 +152,7 @@ public:
 
 class ForwardingFactory: public HTTPRequestHandlerFactory {
 public:
-    HTTPRequestHandler* createRequestHandler(const HTTPServerRequest&) override {
+    HTTPRequestHandler* createRequestHandler(const HTTPServerRequest& request) override {
         return new ForwardingHandler;
     }
 };
@@ -113,10 +170,12 @@ int main(int argc, char** argv) {
         HTTPServer server(new ForwardingFactory, svs, pParams);
         server.start();
 
-        std::cout << "Simple HTTP proxy running on port " << port << "\n";
-        std::cout << "To stop, press Ctrl+C.\n";
+        std::cout << "HTTP proxy (with cache) running on port " << port << "\n";
+        std::cout << "To stop, press Ctrl+C in this console.\n";
 
-        while (true) Thread::sleep(1000);
+        while (true) {
+            Thread::sleep(1000);
+        }
 
         server.stop();
     } catch (const std::exception& ex) {

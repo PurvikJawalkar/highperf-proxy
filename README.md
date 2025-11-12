@@ -94,6 +94,62 @@ By the end of Day 2:
 Next, I’ll begin **Day 3: Implementing Caching** to speed up repeated requests.
 
 ---
+---
+
+## 🗓️ Day 3 – Implementing Caching Mechanisms
+
+### 🎯 Summary
+On Day 3, I focused on improving the proxy’s performance by adding a caching system.  
+Caching allows the proxy to temporarily store responses for popular requests so that
+subsequent users get faster results without repeatedly contacting the original server.
+
+---
+
+### ⚙️ Work Done
+- Added a new file `src/lru_cache.h` implementing a simple, thread-safe **LRU (Least Recently Used)** cache.  
+- Integrated the cache into `src/http_proxy.cpp`:
+  - Caches only **GET** requests that returned **200 OK** responses.  
+  - Returns cached responses instantly when available.  
+  - Adds an extra header `X-Cache: HIT` or `X-Cache: MISS` for easy testing.  
+- Default cache settings:
+  - Maximum of **200 entries**
+  - **TTL = 60 seconds** (each cached page expires after one minute)
+- Rebuilt and tested the updated proxy successfully.
+
+---
+
+### 🧠 What I Learnt
+- How caching reduces network load and improves response speed.  
+- What **TTL (Time-To-Live)** means and how it controls cache expiry.  
+- How to design an LRU cache using C++ STL containers and mutexes.  
+- How to integrate caching logic safely into an existing proxy workflow.  
+- How to test cache behavior using `curl` and read custom headers.
+
+---
+
+### 🧪 Testing
+Used PowerShell and `curl` commands:
+```powershell
+# First request – MISS
+curl.exe -i -x http://localhost:8080 http://example.com
+
+# Second request – HIT (served from cache)
+curl.exe -i -x http://localhost:8080 http://example.com
+
+# Optional: measure time
+curl.exe -x http://localhost:8080 http://example.com -o NUL -w "time_total=%{time_total}\n"
+
+Challenges Faced
+
+Understanding how TTL works and balancing between freshness vs speed.
+
+Ensuring multiple threads don’t access the cache simultaneously (solved using std::mutex).
+
+Avoiding caching for non-GET or error responses.
+
+Verifying cache expiry after TTL = 60 seconds.
+
+
 
 
 
