@@ -1,0 +1,6 @@
+C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/http_proxy.dir
+C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/tunnel_server.dir
+C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/test_poco.dir
+C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/simple_http_proxy.dir
+C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/ALL_BUILD.dir
+C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/ZERO_CHECK.dir

@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <CustomBuild Include="C:\Users\purvi\Desktop\highperf-proxy\build\CMakeFiles\0b4ce7638f241af9b212709b5daca314\generate.stamp.rule">
+      <Filter>CMake Rules</Filter>
+    </CustomBuild>
+  </ItemGroup>
+  <ItemGroup>
+    <Filter Include="CMake Rules">
+      <UniqueIdentifier>{CEEA8BEB-5FB8-33C1-B330-B3973596DAD7}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+</Project>

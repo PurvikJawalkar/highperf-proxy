@@ -1,0 +1,10 @@
+^C:\USERS\PURVI\DESKTOP\HIGHPERF-PROXY\BUILD\CMAKEFILES\0B4CE7638F241AF9B212709B5DACA314\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SC:/Users/purvi/Desktop/highperf-proxy -BC:/Users/purvi/Desktop/highperf-proxy/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file C:/Users/purvi/Desktop/highperf-proxy/build/highperf_proxy.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

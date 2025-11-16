@@ -1,0 +1,10 @@
+^C:\USERS\PURVI\DESKTOP\HIGHPERF-PROXY\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SC:/Users/purvi/Desktop/highperf-proxy -BC:/Users/purvi/Desktop/highperf-proxy/build --check-stamp-file C:/Users/purvi/Desktop/highperf-proxy/build/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
